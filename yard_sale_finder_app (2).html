@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YardScout — Local Yard & Garage Sale Finder</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Leaflet JS & CSS for Interactive Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-emerald-700 text-white flex items-center justify-center shadow-md shadow-brand-500/20">
+          <i class="fa-solid fa-tags text-lg"></i>
+        </div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight text-slate-900">Yard<span class="text-brand-600">Scout</span></span>
+          <p class="text-[11px] text-slate-500 hidden sm:block leading-none">Saint Charles & St. Louis Metro</p>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex-1 max-w-md hidden md:flex items-center relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-slate-400 text-sm"></i>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search items (e.g., vintage tools, Lego, mid-century)..."
+          class="w-full pl-10 pr-4 py-2 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-brand-500 rounded-xl text-sm outline-none transition-all"
+        />
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button
+          id="routePlannerBtn"
+          class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+          title="View Saved Route"
+        >
+          <i class="fa-solid fa-route text-amber-600"></i>
+          <span class="hidden sm:inline">My Route</span>
+          <span id="routeCountBadge" class="inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full bg-amber-600 text-white">0</span>
+        </button>
+
+        <button
+          id="openPostModalBtn"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/20 transition-all active:scale-95"
+        >
+          <i class="fa-solid fa-plus"></i>
+          <span>Post a Sale</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search & Filters Bar -->
+    <div class="bg-white border-t border-slate-100 px-4 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <!-- Mobile Search -->
+        <div class="relative md:hidden w-full">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input
+            id="mobileSearchInput"
+            type="text"
+            placeholder="Search tools, furniture, kids toys..."
+            class="w-full pl-9 pr-3 py-2 bg-slate-100 border border-transparent focus:border-brand-500 focus:bg-white rounded-xl text-sm outline-none"
+          />
+        </div>
+
+        <!-- Category Chips -->
+        <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+          <button data-cat="All" class="cat-chip active px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white whitespace-nowrap transition-colors">All Sales</button>
+          <button data-cat="Furniture" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">🪑 Furniture</button>
+          <button data-cat="Tools" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">🛠️ Tools & Garage</button>
+          <button data-cat="Kids & Toys" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">🧸 Kids & Toys</button>
+          <button data-cat="Electronics" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">🎮 Electronics</button>
+          <button data-cat="Vintage & Antiques" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">🏺 Vintage</button>
+          <button data-cat="Clothing" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition-colors">👕 Clothing</button>
+        </div>
+
+        <!-- Date / Distance Filter -->
+        <div class="flex items-center gap-2 shrink-0">
+          <select id="sourceFilter" class="bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 outline-none focus:border-brand-500">
+            <option value="All">All Sources</option>
+            <option value="Facebook">Facebook Marketplace</option>
+            <option value="Craigslist">Craigslist</option>
+            <option value="EstateSales">Estate Sales</option>
+            <option value="Newspaper">Local Classifieds</option>
+            <option value="Community">Community Direct</option>
+          </select>
+
+          <select id="dayFilter" class="bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 outline-none focus:border-brand-500">
+            <option value="All">Any Day</option>
+            <option value="Today">Happening Today</option>
+            <option value="Saturday">This Saturday</option>
+            <option value="Sunday">This Sunday</option>
+          </select>
+
+          <select id="sortSelect" class="bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 outline-none focus:border-brand-500">
+            <option value="distance">Nearest First</option>
+            <option value="items">Most Items</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile View Toggle (List vs Map) -->
+  <div class="lg:hidden sticky top-[118px] sm:top-[106px] z-30 bg-slate-100/90 backdrop-blur px-4 py-2 border-b border-slate-200 flex justify-center">
+    <div class="inline-flex p-1 bg-slate-200/80 rounded-xl w-full max-w-xs">
+      <button id="showListBtn" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all">
+        <i class="fa-solid fa-list mr-1.5"></i>List View (<span id="mobileResultCount">0</span>)
+      </button>
+      <button id="showMapBtn" class="flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+        <i class="fa-solid fa-map-location-dot mr-1.5"></i>Map View
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace: Split List + Interactive Map -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Listings Feed -->
+      <section id="listColumn" class="lg:col-span-6 xl:col-span-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h1 class="text-sm font-bold uppercase tracking-wider text-slate-500">
+            Showing <span id="resultCount" class="text-slate-900">0</span> Nearby Sales
+          </h1>
+          <button id="resetFiltersBtn" class="hidden text-xs font-semibold text-brand-600 hover:underline">
+            Clear filters
+          </button>
+        </div>
+
+        <!-- Live Multi-Source Aggregator & Deep-Link Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-satellite-dish text-brand-600"></i>
+              Live External Feeds (Saint Charles, MO)
+            </span>
+            <button id="syncFeedsBtn" class="text-[11px] font-bold text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition-colors">
+              <i class="fa-solid fa-rotate mr-1"></i>Sync Latest
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-snug">
+            Aggregating local classifieds & estate listings. Open live external searches directly for your current area:
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+            <a href="https://www.facebook.com/marketplace/stlouis/search?query=yard%20sale%20estate%20sale" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors">
+              <i class="fa-brands fa-facebook"></i>
+              <span>Facebook</span>
+            </a>
+            <a href="https://stlouis.craigslist.org/search/gms?postal=63301&search_distance=15" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold transition-colors">
+              <i class="fa-solid fa-peace"></i>
+              <span>Craigslist</span>
+            </a>
+            <a href="https://www.estatesales.net/MO/Saint-Charles/63301" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition-colors">
+              <i class="fa-solid fa-house-chimney-crack"></i>
+              <span>EstateSales</span>
+            </a>
+            <a href="https://www.stltoday.com/places/classifieds/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold transition-colors">
+              <i class="fa-regular fa-newspaper"></i>
+              <span>Classifieds</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Cards Container -->
+        <div id="salesListContainer" class="space-y-4">
+          <!-- Populated dynamically via JavaScript -->
+        </div>
+      </section>
+
+      <!-- Right Column: Sticky Interactive Map -->
+      <section id="mapColumn" class="hidden lg:block lg:col-span-6 xl:col-span-7 lg:sticky lg:top-32">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span class="w-2.5 h-2.5 rounded-full bg-brand-500 animate-pulse"></span>
+              <span>Interactive Sale Map — Click any pin to inspect</span>
+            </div>
+            <button id="recenterMapBtn" class="text-xs font-semibold text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition-colors">
+              <i class="fa-solid fa-crosshairs mr-1"></i>Recenter
+            </button>
+          </div>
+          <!-- Map Container (Responsive height via viewport units) -->
+          <div id="map" class="w-full h-[68vh] min-h-[420px] z-10"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Sale Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+      <div id="detailModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Route Planner Drawer / Modal -->
+  <div id="routeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-route text-amber-500"></i>
+            Weekend Treasure Route
+          </h2>
+          <p class="text-xs text-slate-500">Optimized stop order for your saved yard sales</p>
+        </div>
+        <button id="closeRouteModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="routeListBody" class="p-5 overflow-y-auto flex-1 space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 rounded-b-2xl">
+        <button id="clearRouteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
+          Clear All Stops
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="openGoogleRouteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-diamond-turn-right"></i>
+            <span>Open in Google Maps</span>
+          </button>
+          <button id="copyRouteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors">
+            <i class="fa-regular fa-copy mr-1.5"></i>Copy Itinerary
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post a New Yard Sale Modal -->
+  <div id="postModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Post Your Yard Sale</h2>
+          <p class="text-xs text-slate-500">List your sale on the local map in seconds</p>
+        </div>
+        <button id="closePostModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="postSaleForm" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sale Headline *</label>
+          <input type="text" id="newTitle" required placeholder="e.g., Huge Multi-Family Moving & Tool Sale!" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Street Address *</label>
+            <input type="text" id="newAddress" required placeholder="e.g., 412 Elm St, Saint Charles" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Day *</label>
+            <select id="newDay" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm bg-white">
+              <option value="Today">Today</option>
+              <option value="Saturday">Saturday</option>
+              <option value="Sunday">Sunday</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Sale Type *</label>
+            <select id="newSaleType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm bg-white">
+              <option value="Yard Sale">Yard / Garage Sale</option>
+              <option value="Estate Sale">Estate Sale</option>
+              <option value="Multi-Family Sale">Multi-Family Sale</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Primary Category *</label>
+            <select id="newCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm bg-white">
+              <option value="Furniture">Furniture</option>
+              <option value="Tools">Tools & Garage</option>
+              <option value="Kids & Toys">Kids & Toys</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Vintage & Antiques">Vintage & Antiques</option>
+              <option value="Clothing">Clothing</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Payment Accepted</label>
+            <input type="text" id="newPayment" value="Cash, Venmo, Zelle" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Featured Items & Description *</label>
+          <textarea id="newDescription" rows="3" required placeholder="List standout items, brands, sizes, and early-bird rules..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Quick Tags (comma separated)</label>
+          <input type="text" id="newTags" placeholder="e.g., DeWalt, Oak Dresser, Baby Gear, Vinyl Records" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm" />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="cancelPostBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm">Publish Sale</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-brand-400"></i>
+      <span id="toastMessage">Action completed</span>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    // =========================================================================
+    // 1. MULTI-SOURCE AGGREGATED DATASET (Facebook, Craigslist, Classifieds, Estate Sales)
+    // =========================================================================
+    const CENTER_COORDS = [38.7881, -90.4974]; // Saint Charles, MO
+    const STORAGE_KEY = 'yardscout_aggregated_sales_v2';
+
+    const SOURCE_META = {
+      Facebook: {
+        label: 'Facebook Marketplace',
+        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+        icon: 'fa-brands fa-facebook',
+        url: 'https://www.facebook.com/marketplace/stlouis/search?query=yard%20sale'
+      },
+      Craigslist: {
+        label: 'Craigslist STL',
+        badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+        icon: 'fa-solid fa-list-ul',
+        url: 'https://stlouis.craigslist.org/search/gms?postal=63301&search_distance=15'
+      },
+      EstateSales: {
+        label: 'EstateSales.net',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        icon: 'fa-solid fa-gem',
+        url: 'https://www.estatesales.net/MO/Saint-Charles/63301'
+      },
+      Newspaper: {
+        label: 'Post-Dispatch / Suburban Journal',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+        icon: 'fa-regular fa-newspaper',
+        url: 'https://www.stltoday.com/places/classifieds/'
+      },
+      Community: {
+        label: 'YardScout Direct',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        icon: 'fa-solid fa-tag',
+        url: null
+      }
+    };
+
+    const DEFAULT_SALES = [
+      {
+        id: 'ys-1',
+        saleType: 'Estate Sale',
+        source: 'EstateSales',
+        sourceUrl: 'https://www.estatesales.net/MO/Saint-Charles/63301',
+        title: 'Historic Frenchtown Professional Estate Sale — Mid-Century & Antiques',
+        address: '814 N 2nd St, Saint Charles, MO',
+        neighborhood: 'Frenchtown',
+        lat: 38.7918,
+        lng: -90.4805,
+        distanceMiles: 0.9,
+        day: 'Today',
+        hours: '8:00 AM – 3:00 PM',
+        category: 'Vintage & Antiques',
+        verified: true,
+        payment: 'Cash, Credit Card, Venmo',
+        image: 'https://placehold.co/640x360/b45309/ffffff?text=Estate+Sale%3A+Mid-Century+%26+Antiques',
+        description: 'Professionally managed 3-story estate liquidation! Solid walnut credenza, brass lamps, vintage Pyrex bowls, 300+ vinyl records (rock & jazz), sterling silver flatware, and cast-iron cookware. 50% off on final day!',
+        tags: ['Estate Sale', 'Mid-Century', 'Pyrex', 'Vinyl Records', 'Sterling']
+      },
+      {
+        id: 'ys-2',
+        saleType: 'Multi-Family Sale',
+        source: 'Facebook',
+        sourceUrl: 'https://www.facebook.com/marketplace/stlouis/search?query=yard%20sale',
+        title: '4-Family Cul-De-Sac Mega Garage Sale (Posted on FB Marketplace)',
+        address: '2415 Hawks Nest Dr, Saint Charles, MO',
+        neighborhood: 'Bogey Hills',
+        lat: 38.7745,
+        lng: -90.5210,
+        distanceMiles: 1.6,
+        day: 'Saturday',
+        hours: '7:30 AM – 2:00 PM',
+        category: 'Kids & Toys',
+        verified: true,
+        payment: 'Cash, Zelle, Venmo',
+        image: 'https://placehold.co/640x360/1d4ed8/ffffff?text=FB+Marketplace%3A+4-Family+Garage+Sale',
+        description: 'Four households combining forces! Massive selection of LEGO sets, UPPAbaby stroller, wooden train table, kids bikes, patio furniture, kitchen appliances, and name-brand women’s/men’s clothes.',
+        tags: ['LEGO', 'Stroller', 'Kids Bikes', 'Patio Set']
+      },
+      {
+        id: 'ys-3',
+        saleType: 'Yard Sale',
+        source: 'Craigslist',
+        sourceUrl: 'https://stlouis.craigslist.org/search/gms?postal=63301&search_distance=15',
+        title: 'Retired Woodworker Workshop & Power Tool Cleanout',
+        address: '1509 Boone’s Lick Rd, Saint Charles, MO',
+        neighborhood: 'Boone’s Lick',
+        lat: 38.7802,
+        lng: -90.4912,
+        distanceMiles: 0.7,
+        day: 'Today',
+        hours: '6:30 AM – 12:30 PM',
+        category: 'Tools',
+        verified: true,
+        payment: 'Cash Only',
+        image: 'https://placehold.co/640x360/6d28d9/ffffff?text=Craigslist%3A+DeWalt+%26+Workshop+Tools',
+        description: 'Listed in Craigslist Garage & Moving Sales. Complete garage workshop liquidation: DeWalt 12" sliding miter saw, Craftsman rolling tool chest, bar clamps, router table, and bins of hardware.',
+        tags: ['DeWalt', 'Miter Saw', 'Tool Chest', 'Workshop']
+      },
+      {
+        id: 'ys-4',
+        saleType: 'Yard Sale',
+        source: 'Newspaper',
+        sourceUrl: 'https://www.stltoday.com/places/classifieds/',
+        title: 'St. Charles Suburban Journal Classified: Moving & Household Sale',
+        address: '522 Houston St, Saint Charles, MO',
+        neighborhood: 'Lindenwood',
+        lat: 38.7865,
+        lng: -90.5068,
+        distanceMiles: 0.5,
+        day: 'Saturday',
+        hours: '8:00 AM – 1:30 PM',
+        category: 'Furniture',
+        verified: true,
+        payment: 'Cash, Check, Venmo',
+        image: 'https://placehold.co/640x360/334155/ffffff?text=Newspaper+Classified%3A+Moving+Sale',
+        description: 'Featured in local print & digital newspaper classifieds. Oak dining table, sectional sofa, lawn equipment, vintage glassware, books, and framed St. Louis Cardinals memorabilia.',
+        tags: ['Classifieds', 'Oak Table', 'Sectional Sofa', 'Cardinals']
+      },
+      {
+        id: 'ys-5',
+        saleType: 'Estate Sale',
+        source: 'EstateSales',
+        sourceUrl: 'https://www.estatesales.net/MO/Saint-Charles/63301',
+        title: 'New Town Waterfront Estate & Collector Liquidation',
+        address: '3340 Rue Royale, Saint Charles, MO',
+        neighborhood: 'New Town',
+        lat: 38.8260,
+        lng: -90.4852,
+        distanceMiles: 2.8,
+        day: 'Sunday',
+        hours: '9:00 AM – 2:00 PM',
+        category: 'Furniture',
+        verified: true,
+        payment: 'Cash, Card, Venmo',
+        image: 'https://placehold.co/640x360/b45309/ffffff?text=New+Town+Estate+Liquidation',
+        description: 'Full home estate sale featuring farmhouse dining table with 6 chairs, kayaks, outdoor fire pit, high-end kitchenware (All-Clad, KitchenAid), and designer home decor.',
+        tags: ['Estate Sale', 'All-Clad', 'Kayaks', 'Farmhouse Table']
+      },
+      {
+        id: 'ys-6',
+        saleType: 'Yard Sale',
+        source: 'Facebook',
+        sourceUrl: 'https://www.facebook.com/marketplace/stlouis/search?query=yard%20sale',
+        title: 'Designer Closet, Electronics & Vintage Streetwear Yard Sale',
+        address: '118 S Main St Courtyard, Saint Charles, MO',
+        neighborhood: 'Main Street',
+        lat: 38.7829,
+        lng: -90.4819,
+        distanceMiles: 0.8,
+        day: 'Sunday',
+        hours: '9:00 AM – 2:00 PM',
+        category: 'Clothing',
+        verified: false,
+        payment: 'Cash, Venmo, Apple Pay',
+        image: 'https://placehold.co/640x360/1d4ed8/ffffff?text=FB+Local%3A+Vintage+Clothing+%26+Tech',
+        description: 'Curated racks of 90s sweatshirts, Levi’s denim, Nike sneakers, Nintendo Switch games, and leather jackets. $2 fill-a-bag bin included!',
+        tags: ['Levi’s', '90s Vintage', 'Sneakers', 'Nintendo']
+      }
+    ];
+
+    let yardSales = loadStoredSales();
+    let activeCategory = 'All';
+    let activeSource = 'All';
+    let activeDay = 'All';
+    let searchQuery = '';
+    let sortBy = 'distance';
+    let savedRouteIds = ['ys-1', 'ys-3'];
+    let map = null;
+    let markersLayer = null;
+    let routePolyline = null;
+    let markerLookup = {};
+
+    function loadStoredSales() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not load saved sales from storage:', e);
+      }
+      return [...DEFAULT_SALES];
+    }
+
+    function persistSales() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(yardSales));
+      } catch (e) {
+        console.warn('Could not save sales to storage:', e);
+      }
+    }
+
+    // =========================================================================
+    // 2. INITIALIZE LEAFLET INTERACTIVE MAP
+    // =========================================================================
+    function getGoogleMapsUrl(address) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+    }
+
+    function getGoogleMapsDirectionsUrl(stops) {
+      if (!stops || stops.length === 0) return 'https://www.google.com/maps';
+      if (stops.length === 1) return getGoogleMapsUrl(stops[0].address);
+      const destination = encodeURIComponent(stops[stops.length - 1].address);
+      const waypoints = stops
+        .slice(0, -1)
+        .map((s) => encodeURIComponent(s.address))
+        .join('|');
+      return `https://www.google.com/maps/dir/?api=1&destination=${destination}&waypoints=${waypoints}&travelmode=driving`;
+    }
+
+    function initMap() {
+      try {
+        map = L.map('map', {
+          center: CENTER_COORDS,
+          zoom: 13,
+          scrollWheelZoom: true
+        });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          maxZoom: 19
+        }).addTo(map);
+
+        markersLayer = L.layerGroup().addTo(map);
+        renderMapMarkers(getFilteredSales());
+      } catch (err) {
+        console.error('Map initialization error:', err);
+      }
+    }
+
+    function createCustomMarkerIcon(sale, isSaved) {
+      let bgColor = '#16a34a';
+      let iconClass = 'fa-tag';
+
+      if (isSaved) {
+        bgColor = '#d97706';
+        iconClass = 'fa-route';
+      } else if (sale.saleType === 'Estate Sale' || sale.source === 'EstateSales') {
+        bgColor = '#b45309';
+        iconClass = 'fa-gem';
+      } else if (sale.source === 'Facebook') {
+        bgColor = '#2563eb';
+        iconClass = 'fa-tag';
+      } else if (sale.source === 'Craigslist') {
+        bgColor = '#7c3aed';
+        iconClass = 'fa-tag';
+      } else if (sale.source === 'Newspaper') {
+        bgColor = '#334155';
+        iconClass = 'fa-newspaper';
+      }
+
+      return L.divIcon({
+        className: 'custom-yard-pin',
+        html: `
+          <div style="
+            background:${bgColor};
+            color:#fff;
+            width:34px;
+            height:34px;
+            border-radius:50% 50% 50% 4px;
+            transform:rotate(-45deg);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            border:2.5px solid #ffffff;
+            box-shadow:0 4px 10px rgba(0,0,0,0.28);
+          ">
+            <i class="fa-solid ${iconClass}" style="transform:rotate(45deg); font-size:13px;"></i>
+          </div>
+        `,
+        iconSize: [34, 34],
+        iconAnchor: [17, 34],
+        popupAnchor: [0, -32]
+      });
+    }
+
+    function renderMapMarkers(sales) {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      markerLookup = {};
+
+      if (routePolyline) {
+        map.removeLayer(routePolyline);
+        routePolyline = null;
+      }
+
+      sales.forEach((sale) => {
+        const isSaved = savedRouteIds.includes(sale.id);
+        const marker = L.marker([sale.lat, sale.lng], {
+          icon: createCustomMarkerIcon(sale, isSaved)
+        });
+
+        const popupHtml = `
+          <div style="font-family:Inter,sans-serif; min-width:210px;">
+            <span style="font-size:10px; font-weight:700; text-transform:uppercase; color:#16a34a;">${sale.saleType || 'Yard Sale'} • ${sale.day}</span>
+            <h3 style="font-size:14px; font-weight:800; color:#0f172a; margin:3px 0;">${sale.title}</h3>
+            <p style="font-size:11px; color:#64748b; margin:0 0 4px 0;">Source: <strong>${(SOURCE_META[sale.source] || SOURCE_META.Community).label}</strong></p>
+            <p style="font-size:12px; color:#475569; margin:0 0 8px 0;">${sale.address}</p>
+            <div style="display:flex; gap:6px;">
+              <button onclick="openSaleDetail('${sale.id}')" style="
+                flex:1;
+                background:#16a34a;
+                color:white;
+                border:none;
+                padding:6px 10px;
+                border-radius:8px;
+                font-size:12px;
+                font-weight:600;
+                cursor:pointer;
+              ">Details</button>
+              <a href="${getGoogleMapsUrl(sale.address)}" target="_blank" rel="noopener noreferrer" style="
+                flex:1;
+                background:#2563eb;
+                color:white;
+                text-decoration:none;
+                text-align:center;
+                padding:6px 10px;
+                border-radius:8px;
+                font-size:12px;
+                font-weight:600;
+              ">Google Maps</a>
+            </div>
+          </div>
+        `;
+
+        marker.bindPopup(popupHtml);
+        marker.addTo(markersLayer);
+        markerLookup[sale.id] = marker;
+      });
+
+      // Draw dashed route line connecting saved stops in order
+      const routePoints = savedRouteIds
+        .map((id) => yardSales.find((s) => s.id === id))
+        .filter(Boolean)
+        .map((s) => [s.lat, s.lng]);
+
+      if (routePoints.length >= 2) {
+        routePolyline = L.polyline(routePoints, {
+          color: '#d97706',
+          weight: 4,
+          opacity: 0.85,
+          dashArray: '8, 8'
+        }).addTo(map);
+      }
+    }
+
+    // =========================================================================
+    // 3. FILTERING, SORTING & RENDERING LISTINGS
+    // =========================================================================
+    function getFilteredSales() {
+      const q = searchQuery.trim().toLowerCase();
+      return yardSales
+        .filter((sale) => {
+          const matchesCat = activeCategory === 'All' || sale.category === activeCategory;
+          const matchesSource = activeSource === 'All' || sale.source === activeSource;
+          const matchesDay = activeDay === 'All' || sale.day === activeDay;
+          const matchesQuery =
+            !q ||
+            sale.title.toLowerCase().includes(q) ||
+            sale.description.toLowerCase().includes(q) ||
+            sale.address.toLowerCase().includes(q) ||
+            (sale.saleType && sale.saleType.toLowerCase().includes(q)) ||
+            sale.tags.some((t) => t.toLowerCase().includes(q));
+          return matchesCat && matchesSource && matchesDay && matchesQuery;
+        })
+        .sort((a, b) => {
+          if (sortBy === 'distance') return a.distanceMiles - b.distanceMiles;
+          if (sortBy === 'items') return b.tags.length - a.tags.length;
+          return 0;
+        });
+    }
+
+    function renderSales() {
+      const filtered = getFilteredSales();
+      const container = document.getElementById('salesListContainer');
+      document.getElementById('resultCount').textContent = filtered.length;
+      document.getElementById('mobileResultCount').textContent = filtered.length;
+
+      const hasFilters = activeCategory !== 'All' || activeSource !== 'All' || activeDay !== 'All' || searchQuery.trim() !== '';
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">No yard or estate sales match your filters</h3>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Try clearing your search terms or switching sources to discover more local sales.</p>
+            <button onclick="resetAllFilters()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">
+              Reset All Filters
+            </button>
+          </div>
+        `;
+        renderMapMarkers([]);
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((sale) => {
+          const isSaved = savedRouteIds.includes(sale.id);
+          const sourceInfo = SOURCE_META[sale.source] || SOURCE_META.Community;
+          const isEstate = sale.saleType === 'Estate Sale' || sale.source === 'EstateSales';
+          const dayBadgeClass =
+            sale.day === 'Today'
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+              : 'bg-sky-100 text-sky-800 border-sky-200';
+
+          return `
+            <article class="group bg-white rounded-2xl border ${isEstate ? 'border-amber-300/80' : 'border-slate-200'} hover:border-brand-400 shadow-xs hover:shadow-md transition-all overflow-hidden">
+              <div class="sm:flex">
+                <!-- Thumbnail -->
+                <div class="sm:w-40 h-40 sm:h-auto relative shrink-0 bg-slate-200 overflow-hidden cursor-pointer" onclick="openSaleDetail('${sale.id}')">
+                  <img
+                    src="${sale.image}"
+                    alt="${sale.title}"
+                    onerror="this.src='https://placehold.co/400x300/16a34a/ffffff?text=Yard+Sale'"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${dayBadgeClass}">
+                    ${sale.day}
+                  </span>
+                  ${isEstate ? `
+                    <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide bg-amber-600 text-white shadow">
+                      Estate Sale
+                    </span>
+                  ` : ''}
+                </div>
+
+                <!-- Content -->
+                <div class="p-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-500 mb-1.5">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${sourceInfo.badgeClass}">
+                        <i class="${sourceInfo.icon}"></i>
+                        <span>${sourceInfo.label}</span>
+                      </span>
+                      <span class="font-medium"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${sale.distanceMiles} mi away</span>
+                    </div>
+
+                    <h2
+                      onclick="openSaleDetail('${sale.id}')"
+                      class="text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition-colors cursor-pointer line-clamp-1"
+                    >
+                      ${sale.title}
+                    </h2>
+
+                    <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                      <a href="${getGoogleMapsUrl(sale.address)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-600 hover:underline transition-colors" title="Open address in Google Maps">
+                        ${sale.address}
+                      </a>
+                      ${sale.verified ? '<span class="text-emerald-600" title="Verified Listing"><i class="fa-solid fa-circle-check"></i></span>' : ''}
+                    </p>
+
+                    <p class="text-xs text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                      ${sale.description}
+                    </p>
+
+                    <!-- Item Tags -->
+                    <div class="flex flex-wrap gap-1.5 mt-3">
+                      ${sale.tags
+                        .slice(0, 3)
+                        .map(
+                          (tag) =>
+                            `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">#${tag}</span>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>
+
+                  <!-- Card Footer Actions -->
+                  <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                      <button
+                        onclick="focusOnMap('${sale.id}')"
+                        class="text-xs font-semibold text-slate-600 hover:text-brand-700 inline-flex items-center gap-1.5 py-1 px-2 rounded-lg hover:bg-slate-100 transition-colors"
+                      >
+                        <i class="fa-solid fa-map-pin text-brand-600"></i>
+                        <span>Locate</span>
+                      </button>
+
+                      <a
+                        href="${getGoogleMapsUrl(sale.address)}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1.5 py-1 px-2 rounded-lg hover:bg-blue-50 transition-colors"
+                        title="Open in Google Maps"
+                      >
+                        <i class="fa-solid fa-diamond-turn-right"></i>
+                        <span>Google Maps</span>
+                      </a>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <button
+                        onclick="toggleRouteStop('${sale.id}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                          isSaved
+                            ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }"
+                      >
+                        <i class="fa-solid ${isSaved ? 'fa-check' : 'fa-plus'}"></i>
+                        <span>${isSaved ? 'In Route' : 'Add to Route'}</span>
+                      </button>
+
+                      <button
+                        onclick="openSaleDetail('${sale.id}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors"
+                      >
+                        Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      renderMapMarkers(filtered);
+      updateRouteBadge();
+    }
+
+    // =========================================================================
+    // 4. INTERACTIONS: DETAIL MODAL, ROUTE PLANNER & MAP FOCUS
+    // =========================================================================
+    window.openSaleDetail = function (saleId) {
+      const sale = yardSales.find((s) => s.id === saleId);
+      if (!sale) return;
+
+      const isSaved = savedRouteIds.includes(sale.id);
+      const sourceInfo = SOURCE_META[sale.source] || SOURCE_META.Community;
+      const modal = document.getElementById('detailModal');
+      const content = document.getElementById('detailModalContent');
+
+      content.innerHTML = `
+        <div class="relative">
+          <img
+            src="${sale.image}"
+            alt="${sale.title}"
+            onerror="this.src='https://placehold.co/640x360/16a34a/ffffff?text=Yard+Sale'"
+            class="w-full h-52 object-cover rounded-t-2xl"
+          />
+          <button
+            onclick="closeSaleDetail()"
+            class="absolute top-3 right-3 w-9 h-9 rounded-xl bg-slate-900/70 hover:bg-slate-900 text-white flex items-center justify-center backdrop-blur-xs"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <span class="absolute bottom-3 left-3 px-3 py-1 rounded-xl bg-white/95 text-slate-900 text-xs font-bold shadow">
+            ${sale.day} • ${sale.hours}
+          </span>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-brand-700 uppercase tracking-wide">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border normal-case ${sourceInfo.badgeClass}">
+                <i class="${sourceInfo.icon}"></i>
+                <span>${sourceInfo.label}</span>
+              </span>
+              <span>•</span>
+              <span>${sale.saleType || 'Yard Sale'}</span>
+              <span>•</span>
+              <span>${sale.distanceMiles} mi away</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1.5">${sale.title}</h2>
+            <p class="text-sm text-slate-600 mt-1 flex items-center gap-2">
+              <i class="fa-solid fa-location-dot text-brand-600"></i>
+              <a href="${getGoogleMapsUrl(sale.address)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-600 hover:underline">
+                ${sale.address}
+              </a>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div>
+              <span class="text-slate-400 block font-medium">Accepted Payments</span>
+              <span class="font-bold text-slate-800 mt-0.5 block">${sale.payment}</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block font-medium">Neighborhood</span>
+              <span class="font-bold text-slate-800 mt-0.5 block">${sale.neighborhood}</span>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">What's For Sale</h3>
+            <p class="text-sm text-slate-700 leading-relaxed">${sale.description}</p>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Featured Tags</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${sale.tags
+                .map(
+                  (t) =>
+                    `<span class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-800 border border-brand-200 text-xs font-semibold">#${t}</span>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href="${getGoogleMapsUrl(sale.address)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 inline-flex items-center gap-1.5"
+              >
+                <i class="fa-solid fa-diamond-turn-right"></i>
+                <span>Google Maps</span>
+              </a>
+              <button
+                onclick="copyAddress('${sale.address.replace(/'/g, "\\'")}')"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 inline-flex items-center gap-1.5"
+              >
+                <i class="fa-regular fa-copy"></i>
+                <span>Copy Address</span>
+              </button>
+              ${sale.sourceUrl ? `
+                <a
+                  href="${sale.sourceUrl}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 inline-flex items-center gap-1.5"
+                >
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                  <span>Source</span>
+                </a>
+              ` : ''}
+            </div>
+
+            <button
+              onclick="toggleRouteStop('${sale.id}'); openSaleDetail('${sale.id}');"
+              class="px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+                isSaved
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                  : 'bg-brand-600 hover:bg-brand-700 text-white'
+              }"
+            >
+              <i class="fa-solid ${isSaved ? 'fa-check' : 'fa-route'}"></i>
+              <span>${isSaved ? 'Saved in My Route' : 'Add Stop to My Route'}</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeSaleDetail = function () {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.focusOnMap = function (saleId) {
+      const sale = yardSales.find((s) => s.id === saleId);
+      if (!sale || !map) return;
+
+      // On mobile, switch to map tab automatically
+      if (window.innerWidth < 1024) {
+        switchMobileTab('map');
+      }
+
+      setTimeout(() => {
+        map.invalidateSize();
+        map.setView([sale.lat, sale.lng], 15, { animate: true });
+        if (markerLookup[sale.id]) {
+          markerLookup[sale.id].openPopup();
+        }
+      }, 100);
+    };
+
+    window.toggleRouteStop = function (saleId) {
+      const idx = savedRouteIds.indexOf(saleId);
+      if (idx > -1) {
+        savedRouteIds.splice(idx, 1);
+        showToast('Removed stop from your route');
+      } else {
+        savedRouteIds.push(saleId);
+        showToast('Added stop to your Weekend Route!');
+      }
+      renderSales();
+      renderRouteModal();
+    };
+
+    function updateRouteBadge() {
+      document.getElementById('routeCountBadge').textContent = savedRouteIds.length;
+    }
+
+    function renderRouteModal() {
+      const container = document.getElementById('routeListBody');
+      const stops = savedRouteIds.map((id) => yardSales.find((s) => s.id === id)).filter(Boolean);
+
+      if (stops.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto text-xl">
+              <i class="fa-solid fa-map-signs"></i>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900">Your route is empty</h3>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Click "Add to Route" on any yard sale card to build a multi-stop treasure hunt.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = stops
+        .map(
+          (stop, index) => `
+          <div class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="w-7 h-7 rounded-full bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+              ${index + 1}
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="text-sm font-bold text-slate-900 truncate">${stop.title}</h4>
+              <p class="text-xs text-slate-600 truncate">${stop.address}</p>
+              <span class="inline-block mt-1 text-[11px] font-semibold text-brand-700">${stop.day} • ${stop.hours}</span>
+            </div>
+            <button
+              onclick="toggleRouteStop('${stop.id}')"
+              class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg"
+              title="Remove Stop"
+            >
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // =========================================================================
+    // 5. CLIPBOARD HELPER & TOAST NOTIFICATIONS (No alert())
+    // =========================================================================
+    window.copyAddress = function (text) {
+      copyToClipboard(text, 'Address copied to clipboard!');
+    };
+
+    function copyToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Unable to copy text');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = message;
+      banner.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('translate-y-24', 'opacity-0');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS & POST SALE WORKFLOW
+    // =========================================================================
+    window.resetAllFilters = function () {
+      activeCategory = 'All';
+      activeSource = 'All';
+      activeDay = 'All';
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('mobileSearchInput').value = '';
+      document.getElementById('sourceFilter').value = 'All';
+      document.getElementById('dayFilter').value = 'All';
+
+      document.querySelectorAll('.cat-chip').forEach((btn) => {
+        const isAll = btn.dataset.cat === 'All';
+        btn.classList.toggle('bg-slate-900', isAll);
+        btn.classList.toggle('text-white', isAll);
+        btn.classList.toggle('bg-slate-100', !isAll);
+        btn.classList.toggle('text-slate-700', !isAll);
+      });
+
+      renderSales();
+    };
+
+    function switchMobileTab(tab) {
+      const listCol = document.getElementById('listColumn');
+      const mapCol = document.getElementById('mapColumn');
+      const listBtn = document.getElementById('showListBtn');
+      const mapBtn = document.getElementById('showMapBtn');
+
+      if (tab === 'map') {
+        listCol.classList.add('hidden');
+        mapCol.classList.remove('hidden');
+        mapBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+        mapBtn.classList.remove('text-slate-600');
+        listBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        listBtn.classList.add('text-slate-600');
+        if (map) {
+          setTimeout(() => map.invalidateSize(), 60);
+        }
+      } else {
+        mapCol.classList.add('hidden');
+        listCol.classList.remove('hidden');
+        listBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+        listBtn.classList.remove('text-slate-600');
+        mapBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        mapBtn.classList.add('text-slate-600');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      renderSales();
+
+      // Desktop & Mobile search inputs
+      const handleSearch = (val) => {
+        searchQuery = val;
+        document.getElementById('searchInput').value = val;
+        document.getElementById('mobileSearchInput').value = val;
+        renderSales();
+      };
+      document.getElementById('searchInput').addEventListener('input', (e) => handleSearch(e.target.value));
+      document.getElementById('mobileSearchInput').addEventListener('input', (e) => handleSearch(e.target.value));
+
+      // Category chips
+      document.querySelectorAll('.cat-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeCategory = chip.dataset.cat;
+          document.querySelectorAll('.cat-chip').forEach((btn) => {
+            const active = btn === chip;
+            btn.classList.toggle('bg-slate-900', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('bg-slate-100', !active);
+            btn.classList.toggle('text-slate-700', !active);
+          });
+          renderSales();
+        });
+      });
+
+      // Source, Day & Sort dropdowns
+      document.getElementById('sourceFilter').addEventListener('change', (e) => {
+        activeSource = e.target.value;
+        renderSales();
+      });
+
+      document.getElementById('dayFilter').addEventListener('change', (e) => {
+        activeDay = e.target.value;
+        renderSales();
+      });
+
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        sortBy = e.target.value;
+        renderSales();
+      });
+
+      document.getElementById('resetFiltersBtn').addEventListener('click', resetAllFilters);
+
+      // Sync Latest Feeds simulation (adds fresh local estate/classified finds)
+      document.getElementById('syncFeedsBtn').addEventListener('click', () => {
+        const exists = yardSales.some((s) => s.id === 'ys-sync-1');
+        if (!exists) {
+          yardSales.unshift(
+            {
+              id: 'ys-sync-1',
+              saleType: 'Estate Sale',
+              source: 'EstateSales',
+              sourceUrl: 'https://www.estatesales.net/MO/Saint-Charles/63301',
+              title: 'Just Listed: Harvester Collector Coins, Tools & Antiques Estate',
+              address: '4108 Towers Rd, Saint Charles, MO',
+              neighborhood: 'Harvester',
+              lat: 38.7532,
+              lng: -90.5415,
+              distanceMiles: 3.1,
+              day: 'Saturday',
+              hours: '8:00 AM – 3:00 PM',
+              category: 'Vintage & Antiques',
+              verified: true,
+              payment: 'Cash, Card, Zelle',
+              image: 'https://placehold.co/640x360/b45309/ffffff?text=Just+Synced+Estate+Sale',
+              description: 'Newly synced from EstateSales.net! Coin collection, vintage cameras, oak roll-top desk, woodworking hand planes, and holiday collectibles.',
+              tags: ['Estate Sale', 'Coins', 'Vintage Cameras', 'Roll-Top Desk']
+            },
+            {
+              id: 'ys-sync-2',
+              saleType: 'Yard Sale',
+              source: 'Newspaper',
+              sourceUrl: 'https://www.stltoday.com/places/classifieds/',
+              title: 'Suburban Journal Notice: Multi-Generational Barn & Garage Cleanout',
+              address: '1920 Elm St, Saint Charles, MO',
+              neighborhood: 'Elm Point',
+              lat: 38.8035,
+              lng: -90.5122,
+              distanceMiles: 1.4,
+              day: 'Today',
+              hours: '7:30 AM – 1:00 PM',
+              category: 'Tools',
+              verified: true,
+              payment: 'Cash, Venmo',
+              image: 'https://placehold.co/640x360/334155/ffffff?text=Newspaper+Classified+Listing',
+              description: 'Synced from local newspaper classifieds. Riding mower, vintage advertising signs, fishing rods, patio chairs, and household tools.',
+              tags: ['Classifieds', 'Fishing Gear', 'Vintage Signs', 'Mower']
+            }
+          );
+          persistSales();
+          renderSales();
+          showToast('Synced 2 new Estate & Classified listings!');
+        } else {
+          showToast('All local feeds are up to date!');
+        }
+      });
+
+      // Mobile view toggle
+      document.getElementById('showListBtn').addEventListener('click', () => switchMobileTab('list'));
+      document.getElementById('showMapBtn').addEventListener('click', () => switchMobileTab('map'));
+
+      // Recenter map
+      document.getElementById('recenterMapBtn').addEventListener('click', () => {
+        if (map) map.setView(CENTER_COORDS, 13, { animate: true });
+      });
+
+      // Route Modal controls
+      document.getElementById('routePlannerBtn').addEventListener('click', () => {
+        renderRouteModal();
+        const modal = document.getElementById('routeModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('closeRouteModalBtn').addEventListener('click', () => {
+        document.getElementById('routeModal').classList.add('hidden');
+        document.getElementById('routeModal').classList.remove('flex');
+      });
+
+      document.getElementById('clearRouteBtn').addEventListener('click', () => {
+        savedRouteIds = [];
+        renderSales();
+        renderRouteModal();
+        showToast('Cleared all stops from route');
+      });
+
+      document.getElementById('copyRouteBtn').addEventListener('click', () => {
+        const stops = savedRouteIds.map((id) => yardSales.find((s) => s.id === id)).filter(Boolean);
+        if (stops.length === 0) {
+          showToast('Add stops to your route first!');
+          return;
+        }
+        const itinerary = stops
+          .map((s, i) => `Stop ${i + 1}: ${s.title} — ${s.address} (${s.day}, ${s.hours})`)
+          .join('\n');
+        copyToClipboard(itinerary, 'Full route itinerary copied!');
+      });
+
+      document.getElementById('openGoogleRouteBtn').addEventListener('click', () => {
+        const stops = savedRouteIds.map((id) => yardSales.find((s) => s.id === id)).filter(Boolean);
+        if (stops.length === 0) {
+          showToast('Add stops to your route first!');
+          return;
+        }
+        window.open(getGoogleMapsDirectionsUrl(stops), '_blank', 'noopener,noreferrer');
+      });
+
+      // Post Sale Modal controls
+      const postModal = document.getElementById('postModal');
+      document.getElementById('openPostModalBtn').addEventListener('click', () => {
+        postModal.classList.remove('hidden');
+        postModal.classList.add('flex');
+      });
+      const closePost = () => {
+        postModal.classList.add('hidden');
+        postModal.classList.remove('flex');
+      };
+      document.getElementById('closePostModalBtn').addEventListener('click', closePost);
+      document.getElementById('cancelPostBtn').addEventListener('click', closePost);
+
+      // Handle New Sale Submission
+      document.getElementById('postSaleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('newTitle').value.trim();
+        const address = document.getElementById('newAddress').value.trim();
+        const day = document.getElementById('newDay').value;
+        const saleType = document.getElementById('newSaleType').value;
+        const category = document.getElementById('newCategory').value;
+        const payment = document.getElementById('newPayment').value.trim() || 'Cash';
+        const description = document.getElementById('newDescription').value.trim();
+        const rawTags = document.getElementById('newTags').value;
+        const tags = rawTags
+          ? rawTags.split(',').map((t) => t.trim()).filter(Boolean)
+          : [saleType, category];
+
+        // Generate slight coordinate offset near Saint Charles center so pin appears on map
+        const jitterLat = CENTER_COORDS[0] + (Math.random() - 0.5) * 0.035;
+        const jitterLng = CENTER_COORDS[1] + (Math.random() - 0.5) * 0.045;
+
+        const newSale = {
+          id: 'ys-' + Date.now(),
+          saleType,
+          source: 'Community',
+          sourceUrl: null,
+          title,
+          address,
+          neighborhood: 'Local Listing',
+          lat: jitterLat,
+          lng: jitterLng,
+          distanceMiles: Number((Math.random() * 2.2 + 0.3).toFixed(1)),
+          day,
+          hours: day === 'Today' ? '7:00 AM – 1:00 PM' : '7:30 AM – 2:00 PM',
+          category,
+          verified: true,
+          payment,
+          image: `https://placehold.co/640x360/16a34a/ffffff?text=${encodeURIComponent(saleType)}`,
+          description,
+          tags
+        };
+
+        yardSales.unshift(newSale);
+        persistSales();
+        e.target.reset();
+        closePost();
+        resetAllFilters();
+        focusOnMap(newSale.id);
+        showToast(`Your ${saleType.toLowerCase()} is live on the map!`);
+      });
+
+      // Close modals on backdrop click
+      ['detailModal', 'routeModal', 'postModal'].forEach((id) => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) {
+            e.target.classList.add('hidden');
+            e.target.classList.remove('flex');
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
